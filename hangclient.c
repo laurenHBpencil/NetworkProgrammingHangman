@@ -1,10 +1,13 @@
 /* Hangclient.c - Client for hangman server.  */
 
- #include <stdio.h>
- #include <sys/types.h>
- #include <sys/socket.h>
- #include <netinet/in.h>
- #include <netdb.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <netdb.h>
 
  # define LINESIZE 80
  # define HANGMAN_TCP_PORT 1066
@@ -20,7 +23,7 @@
 
  	/* Get server name from the command line.  If none, use 'localhost' */
 
- 	server_name = (argc = 1)?  argv [1]: "localhost";
+        server_name = (argc > 1) ? argv[1] : "localhost";
 
  	/* Create the socket */
  	sock = socket (AF_INET, SOCK_STREAM, 0);

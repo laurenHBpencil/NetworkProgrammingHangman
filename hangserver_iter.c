@@ -1,15 +1,17 @@
  /* Network server for hangman game */
  /* File: hangserver.c */
 
- #include <sys/types.h>
- #include <sys/socket.h>
- #include <netinet/in.h>
- #include <stdio.h>
- #include <syslog.h>
- #include <signal.h>
- #include <errno.h>
-
- extern time_t time ();
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <stdio.h>
+#include <syslog.h>
+#include <signal.h>
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <time.h>
 
  int maxlives = 12;
  char *word [] = {
@@ -19,9 +21,12 @@
  # define MAXLEN 80 /* Maximum size in the world of Any string */
  # define HANGMAN_TCP_PORT 1066
 
- main ()
+void play_hangman(int in, int out);
+
+int  main (void)
  {
- 	int sock, fd, client_len;
+ 	int sock, fd;
+        socklen_t client_len;
  	struct sockaddr_in server, client;
 
  	srand ((int) time ((long *) 0)); /* randomize the seed */
@@ -56,7 +61,7 @@
 
  /* ---------------- Play_hangman () ---------------------*/
 
- play_hangman (int in, int out)
+void play_hangman(int in, int out)
  {
  	char * whole_word, part_word [MAXLEN],
  	guess[MAXLEN], outbuf [MAXLEN];
@@ -67,7 +72,8 @@
  	char hostname[MAXLEN];
 
  	gethostname (hostname, MAXLEN);
- 	sprintf(outbuf, "Playing hangman on host% s: \n \n", hostname);
+        snprintf(outbuf, sizeof(outbuf),
+         "Playing hangman on host %s:\n\n", hostname);
  	write(out, outbuf, strlen (outbuf));
 
  	/* Pick a word at random from the list */
@@ -87,11 +93,18 @@
  	while (game_state == 'I')
  	/* Get a letter from player guess */
  	{
-		while (read (in, guess, MAXLEN) <0) {
- 			if (errno != EINTR)
- 				exit (4);
- 			printf ("re-read the startin \n");
- 			} /* Re-start read () if interrupted by signal */
+        ssize_t bytes_read;
+
+        do {
+             bytes_read = read(in, guess, sizeof(guess) - 1);
+           }
+           while (bytes_read < 0 && errno == EINTR);
+
+        if (bytes_read <= 0) {
+           return;
+        }
+
+        guess[bytes_read] = '\0';
  	good_guess = 0;
  	for (i = 0; i <word_length; i++) {
  		if (guess [0] == whole_word [i]) {
