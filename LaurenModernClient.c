@@ -137,23 +137,39 @@ int main(int argc, char *argv[])
                 shutdown(sock, SHUT_WR);
                 continue;
             }
+// Only accept a single letter followed by Enter
+if (strlen(buffer) != 2 || buffer[1] != '\n')
+{
+    printf("Invalid input! Please enter exactly one letter.\n");
+    continue;
+}
 
-            // Ignore empty lines
-            if (buffer[0] == '\n')
-                continue;
+char guess = buffer[0];
 
-            // The Hangman protocol expects one letter
-            char guess = buffer[0];
+// Reject numbers and symbols
+if (!((guess >= 'a' && guess <= 'z') ||
+      (guess >= 'A' && guess <= 'Z')))
+{
+    printf("Invalid input! Letters only (a-z).\n");
+    continue;
+}
 
-            ssize_t sent = send(sock, &guess, 1,
-                                MSG_NOSIGNAL);
+// Convert uppercase letters to lowercase
+if (guess >= 'A' && guess <= 'Z')
+{
+    guess = guess - 'A' + 'a';
+}
 
-            if (sent != 1)
-            {
-                perror("send");
-                break;
-            }
-        }
+// Send the valid guess to the server
+ssize_t sent = send(sock, &guess, 1, MSG_NOSIGNAL);
+
+if (sent < 0)
+{
+    perror("send");
+    break;
+}
+
+}
     }
 
     close(sock);

@@ -30,6 +30,8 @@ typedef struct
     char part_word[MAXLEN];
     int lives;
     int active;
+    char guessed_letters[27];
+    int guess_count;
 } GameState;
 
 // Start a new Hangman game for one player
@@ -39,6 +41,8 @@ void start_game(GameState *game, int client_socket)
     game->whole_word = word[rand() % NUM_OF_WORDS];
     game->lives = maxlives;
     game->active = 1;
+    game->guess_count = 0;
+    game->guessed_letters[0] = '\0';
 
     int length = strlen(game->whole_word);
 
@@ -61,41 +65,80 @@ void start_game(GameState *game, int client_socket)
 // Process one guess for an individual player
 void process_guess(GameState *game, char guess)
 {
+    char message[256];
+    int found = 0;
+
     if (!game->active)
         return;
 
-    int good_guess = 0;
-    int length = strlen(game->whole_word);
-
-    for (int i = 0; i < length; i++)
+    // Only accept letters
+    if (!((guess >= 'a' && guess <= 'z') ||
+          (guess >= 'A' && guess <= 'Z')))
     {
-        if (guess == game->whole_word[i])
+        const char *invalid = "Invalid guess! Enter one letter (a-z).\n";
+        send(game->socket, invalid, strlen(invalid), 0);
+        return;
+    }
+
+    // Convert uppercase letters to lowercase
+    if (guess >= 'A' && guess <= 'Z')
+        guess = guess - 'A' + 'a';
+
+    // Check for repeated guesses
+    if (strchr(game->guessed_letters, guess) != NULL)
+    {
+        snprintf(message, sizeof(message),
+                 "You already tried '%c'!\nLetters tried: %s\n",
+                 guess, game->guessed_letters);
+
+        send(game->socket, message, strlen(message), 0);
+        return;
+    }
+
+    // Save the new letter
+    game->guessed_letters[game->guess_count++] = guess;
+    game->guessed_letters[game->guess_count] = '\0';
+
+    // Check whether the letter is in the word
+    for (int i = 0; game->whole_word[i] != '\0'; i++)
+    {
+        if (game->whole_word[i] == guess)
         {
             game->part_word[i] = guess;
-            good_guess = 1;
+            found = 1;
         }
     }
 
-    if (!good_guess)
+    if (!found)
         game->lives--;
 
-    if (strcmp(game->whole_word, game->part_word) == 0)
-    {
-        game->active = 0;
-    }
-
-    if (game->lives <= 0)
-    {
-        game->active = 0;
-        strcpy(game->part_word, game->whole_word);
-    }
-
-    char message[MAXLEN * 2];
-
     snprintf(message, sizeof(message),
-             "%s %d\n", game->part_word, game->lives);
+             "%s %d\nLetters tried: %s\n",
+             game->part_word, game->lives,
+             game->guessed_letters);
 
     send(game->socket, message, strlen(message), 0);
+
+    // Player wins
+    if (strcmp(game->whole_word, game->part_word) == 0)
+    {
+        snprintf(message, sizeof(message),
+                 "\nYOU WIN! The word was: %s\n",
+                 game->whole_word);
+
+        send(game->socket, message, strlen(message), 0);
+        game->active = 0;
+    }
+    // Player loses
+    else if (game->lives <= 0)
+    {
+        snprintf(message, sizeof(message),
+                 "\nGAME OVER! The word was: %s\n",
+                 game->whole_word);
+
+        send(game->socket, message, strlen(message), 0);
+        game->active = 0;
+    }
 }
 
 void play_hangman(int in, int out);
