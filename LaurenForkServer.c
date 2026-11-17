@@ -12,6 +12,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <time.h>
+#include <sys/wait.h>
 
  int maxlives = 12;
  char *word [] = {
@@ -23,14 +24,45 @@
 
 void play_hangman(int in, int out);
 
-int  main (void)
- {
- 	int sock, fd;
-        socklen_t client_len;
- 	struct sockaddr_in server, client;
-        pid_t pid;
+void handle_sigchld(int sig)
+{
+    (void)sig;
 
- 	srand ((int) time ((long *) 0)); /* randomize the seed */
+    int saved_errno = errno;
+
+    while (waitpid(-1, NULL, WNOHANG) > 0)
+    {
+        // Collect finished child processes
+    }
+
+    errno = saved_errno;
+}
+
+
+int main(void)
+{
+    int sock, fd;
+    socklen_t client_len;
+    struct sockaddr_in server, client;
+    pid_t pid;
+
+    // Set up child process cleanup
+    struct sigaction sa = {0};
+
+    sa.sa_handler = handle_sigchld;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_RESTART | SA_NOCLDSTOP;
+
+    if (sigaction(SIGCHLD, &sa, NULL) == -1)
+    {
+        perror("sigaction");
+        return 1;
+    }
+
+    srand((int) time((long *) 0));
+
+    sock = socket(AF_INET, SOCK_STREAM, 0);
+
 
  	sock = socket (AF_INET, SOCK_STREAM, 0);//0 or IPPROTO_TCP
  	if (sock <0) { //This error checking is the code Stevens wraps in his Socket Function etc
@@ -90,9 +122,10 @@ else
 
 void play_hangman(int in, int out)
  {
- 	char * whole_word, part_word [MAXLEN],
- 	guess[MAXLEN], outbuf [MAXLEN];
-
+ 	char *whole_word;
+        char part_word[MAXLEN];
+        char guess[MAXLEN];
+        char outbuf[MAXLEN * 2];
  	int lives = maxlives;
  	int game_state = 'I';//I = Incomplete
  	int i, good_guess, word_length;
@@ -114,7 +147,7 @@ void play_hangman(int in, int out)
  	
 	part_word[i] = '\0';
 
- 	sprintf (outbuf, "%s %d \n", part_word, lives);
+ 	snprintf(outbuf, sizeof(outbuf), "%s %d\n", part_word, lives);
  	write (out, outbuf, strlen(outbuf));
 
  	while (game_state == 'I')
