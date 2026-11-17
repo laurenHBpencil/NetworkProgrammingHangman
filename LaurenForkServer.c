@@ -43,7 +43,7 @@ int main(void)
 {
     int sock, fd;
     socklen_t client_len;
-    struct sockaddr_in server, client;
+    struct sockaddr_in6 server, client;
     pid_t pid;
 
     // Set up child process cleanup
@@ -61,18 +61,28 @@ int main(void)
 
     srand((int) time((long *) 0));
 
-    sock = socket(AF_INET, SOCK_STREAM, 0);
+	sock = socket(AF_INET6, SOCK_STREAM, 0);
 
-
- 	sock = socket (AF_INET, SOCK_STREAM, 0);//0 or IPPROTO_TCP
  	if (sock <0) { //This error checking is the code Stevens wraps in his Socket Function etc
  		perror ("creating stream socket");
  		exit (1);
  	}
 
- 	server.sin_family = AF_INET;
- 	server.sin_addr.s_addr = htonl(INADDR_ANY);
- 	server.sin_port = htons(HANGMAN_TCP_PORT);
+	memset(&server, 0, sizeof(server));
+
+	server.sin6_family = AF_INET6;
+	server.sin6_addr = in6addr_any;
+	server.sin6_port = htons(HANGMAN_TCP_PORT);
+	
+	int no = 0;
+
+	if (setsockopt(sock, IPPROTO_IPV6, IPV6_V6ONLY,
+               &no, sizeof(no)) < 0)
+	{
+   	 perror("setsockopt IPV6_V6ONLY");
+    	close(sock);
+	    return 1;
+	}
 
  	if (bind(sock, (struct sockaddr *) & server, sizeof(server)) <0) {
  		perror ("binding socket");
